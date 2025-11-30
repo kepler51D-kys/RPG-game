@@ -8,8 +8,8 @@
 #include "worldStream.hpp"
 #include "entities.hpp"
 
-int renderDistance = 8;
-int worldSize = 64;
+int renderDistance = 4;
+int worldSize = 16;
 
 int main(void) {
     Vector3 camOffset = {-500,500,500};
@@ -18,7 +18,7 @@ int main(void) {
     InitWindow(screenWidth, screenHeight, "game");
 
     // world mainWorld = world(renderDistance,worldSize);
-    worldStream mainWorld = worldStream(6,64,16);
+    worldStream mainWorld = worldStream(renderDistance,worldSize,worldSize/2);
 
 
     Camera camera = { 0 };
@@ -37,11 +37,12 @@ int main(void) {
     while (!WindowShouldClose()) {
         Vector3 movement = {0,0,0};
         if (IsKeyDown(KEY_E)) {
-            camera.fovy -= 1;
+            camera.fovy -= 0.1;
         }
         if (IsKeyDown(KEY_Q)) {
-            camera.fovy += 1;
+            camera.fovy += 0.1;
         }
+
         if (IsKeyDown(KEY_W)) {
             movement.z -= 1;
             movement.x += 1;
@@ -75,8 +76,8 @@ int main(void) {
                     player.position,
                     (Vector3){player.position.x,player.position.y+player.height,player.position.z},
                     2,
-                    6,
-                    6,
+                    20,
+                    20,
                     GREEN
                 );
                 mainWorld.render(player.position);

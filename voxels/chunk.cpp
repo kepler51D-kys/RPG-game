@@ -12,12 +12,3 @@ chunk::chunk() {
 uint16_t& chunk::operator[](int index) {
     return data[index];
 }
-chunkStream::chunkStream(char setTo) {
-    memset(data, chunkSize*chunkSize*chunkSize*2, setTo);
-}
-chunkStream::chunkStream() {
-    memset(data, chunkSize*chunkSize*chunkSize*2, 1);
-}
-uint16_t& chunkStream::operator[](int index) {
-    return data[index];
-}

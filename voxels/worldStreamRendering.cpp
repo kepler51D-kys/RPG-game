@@ -12,15 +12,16 @@ atlasTexture worldStream::getTexture(int index) {
 void worldStream::renderChunk(int x, int y, int z) {
     int index = x * worldSize*worldHeight + y*worldHeight + z;
 
-    if (index >= meshes.size() || meshes[index].empty()) {
-        return;
+    if (area[index].cacheDirty) {
+        generateCache(x, y, z);
+        area[index].cacheDirty = false;
     }
-    
+    // area[index].print();
     rlSetTexture(texture.id);
     rlBegin(RL_QUADS);
     
-    for (int i = 0; i < meshes[index].size(); i++) {
-        quad newQuad = meshes[index][i];
+    for (int i = 0; i < area[index].meshCache.size(); i++) {
+        quad newQuad = area[index].meshCache[i];
         atlasTexture texture = getTexture(newQuad.textureId);
 
         rlColor4ub(255, 255, 255, 255);
@@ -42,18 +43,18 @@ void worldStream::renderChunk(int x, int y, int z) {
 }
 
 void worldStream::generateCache(int Cx, int Cy, int Cz) {
-    meshes[Cx*worldSize*worldSize+Cy*worldSize+Cz].clear();
+    int index = worldIndex(Cx, Cy, Cz);
+    area[index].meshCache.clear();
     Vector3 chunkOffset = {
         (float)(Cx - (float)worldSize/2) * chunkSize,
-        (float)(Cy - (float)worldSize/2) * chunkSize,
+        (float)(Cy - (float)worldHeight/2) * chunkSize,
         (float)(Cz - (float)worldSize/2) * chunkSize
     };
     for (int x = 0; x < chunkSize; x++) {
         for (int y = 0; y < chunkSize; y++) {
             for (int z = 0; z < chunkSize; z++) {
-                if (area[worldIndex(Cx,Cy, Cz)][x*chunkSize*chunkSize+y*chunkSize+z] != 0) {
+                if (area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)] != 0) {
                     Vector3 offset = vec3_add(chunkOffset,Vector3((float)x,(float)y,(float)z));
-
                     if (!topNeighbourSolid(Cx,Cy,Cz,x,y,z)) {
                         quad newquad = {
                             vec3_add(topQuad.data[0],offset),
@@ -61,8 +62,8 @@ void worldStream::generateCache(int Cx, int Cy, int Cz) {
                             vec3_add(topQuad.data[2],offset),
                             vec3_add(topQuad.data[3],offset),
                         };
-                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][x*chunkSize*chunkSize+y*chunkSize+z]-1;
-                        meshes[Cx*worldSize*worldSize+Cy*worldSize+Cz].push_back(newquad);
+                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)]-1;
+                        area[index].meshCache.push_back(newquad);
                     }
                     if (!leftNeighbourSolid(Cx,Cy,Cz,x,y,z)) {
                         quad newquad = {
@@ -71,8 +72,8 @@ void worldStream::generateCache(int Cx, int Cy, int Cz) {
                             vec3_add(leftQuad.data[2],offset),
                             vec3_add(leftQuad.data[3],offset),
                         };
-                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][x*chunkSize*chunkSize+y*chunkSize+z]-1;
-                        meshes[Cx*worldSize*worldSize+Cy*worldSize+Cz].push_back(newquad);
+                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)]-1;
+                        area[index].meshCache.push_back(newquad);
                     }
                     if (!rightNeighbourSolid(Cx,Cy,Cz,x,y,z)) {
                         quad newquad = {
@@ -81,8 +82,8 @@ void worldStream::generateCache(int Cx, int Cy, int Cz) {
                             vec3_add(rightQuad.data[2],offset),
                             vec3_add(rightQuad.data[3],offset),
                         };
-                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][x*chunkSize*chunkSize+y*chunkSize+z]-1;
-                        meshes[Cx*worldSize*worldSize+Cy*worldSize+Cz].push_back(newquad);
+                        newquad.textureId = area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)]-1;
+                        area[index].meshCache.push_back(newquad);
                     }
                 }
             }
@@ -95,8 +96,11 @@ bool worldStream::topNeighbourSolid(int Cx, int Cy, int Cz, int x, int y, int z)
     if (++y >= chunkSize) {
         Cy++;
         y = 0;
+        // if (!chunkLoaded(v3(Cx,Cy,Cz))) {
+        //     return false;
+        // }
     }
-    if (Cy >= worldSize) {
+    if (Cy >= worldSize || !chunkLoaded(v3(Cx,Cy,Cz))) {
         return false;
     }
     return area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)];
@@ -105,8 +109,11 @@ bool worldStream::leftNeighbourSolid(int Cx, int Cy, int Cz, int x, int y, int z
     if (--x < 0) {
         Cx--;
         x = 15;
+        // if (!chunkLoaded(v3(Cx,Cy,Cz))) {
+        //     return false;
+        // }
     }
-    if (Cx < 0) {
+    if (Cx < 0 || !chunkLoaded(v3(Cx,Cy,Cz))) {
         return false;
     }
     return area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)];
@@ -115,29 +122,12 @@ bool worldStream::rightNeighbourSolid(int Cx, int Cy, int Cz, int x, int y, int 
     if (++z >= chunkSize) {
         Cz++;
         z = 0;
+        // if (!chunkLoaded(v3(Cx,Cy,Cz))) {
+        //     return false;
+        // }
     }
-    if (Cz >= worldSize) {
+    if (Cz >= worldSize || !chunkLoaded(v3(Cx,Cy,Cz))) {
         return false;
     }
     return area[worldIndex(Cx,Cy, Cz)][chunkIndex(x, y, z)];
-}
-void worldStream::render(const Vector3& playerPos) {
-    int playerChunkX = playerPos.x / chunkSize;
-    int playerChunkZ = playerPos.z / chunkSize;
-    for (int x = std::max(-worldSize/2,playerChunkX-renderDistance); x < std::min(worldSize/2,playerChunkX+renderDistance); x++) {
-        for (int z = std::max(-worldSize/2,playerChunkZ-renderDistance); z < std::min(worldSize/2,playerChunkZ+renderDistance); z++) {
-            float chunkWorldX = x * chunkSize;
-            float chunkWorldZ = z * chunkSize;
-
-            float distX = std::abs(chunkWorldX - playerPos.x);
-            float distZ = std::abs(chunkWorldZ - playerPos.z);
-            
-            int coordX = x + worldSize/2;
-            int coordZ = z + worldSize/2;
-            
-            if (distX <= renderDistance * chunkSize && distZ <= renderDistance * chunkSize) {
-                renderChunk(coordX,0,coordZ);
-            }
-        }
-    }
 }

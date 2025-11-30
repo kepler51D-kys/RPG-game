@@ -13,11 +13,13 @@ class chunkStream {
 public:
     uint16_t data[chunkSize*chunkSize*chunkSize];
     std::vector<quad> meshCache;
+    bool cacheDirty;
     chunkStream(char setTo);
+    chunkStream(uint16_t* setTo);
     chunkStream();
+    void print();
     uint16_t& operator[](int index);
 };
-
 
 class worldStream {
     int chunkIndex(int x, int y, int z);
@@ -28,17 +30,17 @@ class worldStream {
     bool rightNeighbourSolid(int Cx, int Cy, int Cz, int x, int y, int z);
     void generateCache(int Cx, int Cy, int Cz);
     atlasTexture getTexture(int index);
-    
+
     std::fstream worldFile;
     Texture2D texture;
-    // std::vector<int> keys;
-    std::set<int> keys;
     std::unordered_map<int, chunkStream> area;
     std::vector<std::vector<quad>> meshes;
 public:
+    std::set<int> keys;
     int worldSize;
     int renderDistance;
     int worldHeight;
+    
     worldStream(int dist, int WorldSize, int WorldHeight);
     ~worldStream();
     void openWorld(std::string worldFileLocation);
